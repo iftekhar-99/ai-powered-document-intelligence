@@ -2,6 +2,13 @@
 
 A modular monolithic application designed to ingest financial documents (PDFs up to ~1,000 pages, scans, multi-sheet workbooks, CSVs), extract structured invoice data using Google Gemini with strict schema enforcement, validate mathematical and accounting consistency deterministically, and provide hybrid semantic search.
 
+## Project References
+
+- **Portfolio showcase:** [iftekhar-mohammed-aritro.vercel.app](https://iftekhar-mohammed-aritro.vercel.app/) — project overview and portfolio.
+- **Source code:** [GitHub repository](https://github.com/iftekhar-99/ai-powered-document-intelligence).
+
+The portfolio link is a project showcase; follow the local setup instructions below to run the full application stack.
+
 ---
 
 ## 1. System Overview
@@ -31,7 +38,7 @@ A modular monolithic application designed to ingest financial documents (PDFs up
 | **Vector Embeddings** | Google Gemini Embeddings API (`gemini-embedding-2`, 768-dim) |
 | **Test Suites** | Pytest, Pytest-Asyncio, Vitest, React Testing Library |
 
-For complete architectural diagrams and entity relationship models, see [docs/architecture.md](file:///home/ima19/Documents/AI-Powered%20Document%20Intelligence%20System/docs/architecture.md).
+For complete architectural diagrams and entity relationship models, see [docs/architecture.md](docs/architecture.md).
 
 ---
 
@@ -186,17 +193,17 @@ backend/.venv/bin/python backend/scripts/run_evaluation.py
   - **1,000-Page PDF Throughput**: **14,084.5 pages/second** (0.071s processing time).
   - **Financial Validation**: Successfully detected arithmetic mismatches, missing fields, and duplicate invoices.
 
-For the full audited evaluation report, see [docs/evaluation_report.md](file:///home/ima19/Documents/AI-Powered%20Document%20Intelligence%20System/docs/evaluation_report.md) and machine-readable data in [docs/evaluation_results.json](file:///home/ima19/Documents/AI-Powered%20Document%20Intelligence%20System/docs/evaluation_results.json).
+For the full audited evaluation report, see [docs/evaluation_report.md](docs/evaluation_report.md) and machine-readable data in [docs/evaluation_results.json](docs/evaluation_results.json).
 
 ---
 
 ## 7. Project Documentation Index
 
-- [docs/architecture.md](file:///home/ima19/Documents/AI-Powered%20Document%20Intelligence%20System/docs/architecture.md): Complete architecture diagram, data lifecycles, and database entity relationships.
-- [docs/demo_walkthrough.md](file:///home/ima19/Documents/AI-Powered%20Document%20Intelligence%20System/docs/demo_walkthrough.md): Step-by-step 5–7 minute demonstration script with exact synthetic test filenames and click actions.
-- [docs/ai_development_disclosure.md](file:///home/ima19/Documents/AI-Powered%20Document%20Intelligence%20System/docs/ai_development_disclosure.md): Factual disclosure of development-time AI tools and runtime Gemini architecture.
-- [docs/evaluation_report.md](file:///home/ima19/Documents/AI-Powered%20Document%20Intelligence%20System/docs/evaluation_report.md): Audited benchmark report separating live AI extraction from fixture baselines.
-- [docs/known_limitations.md](file:///home/ima19/Documents/AI-Powered%20Document%20Intelligence%20System/docs/known_limitations.md): Documented infrastructure constraints, OCR absence, and local SQLite behavior.
+- [docs/architecture.md](docs/architecture.md): Complete architecture diagram, data lifecycles, and database entity relationships.
+- [docs/demo_walkthrough.md](docs/demo_walkthrough.md): Step-by-step 5–7 minute demonstration script with exact synthetic test filenames and click actions.
+- [docs/ai_development_disclosure.md](docs/ai_development_disclosure.md): Factual disclosure of development-time AI tools and runtime Gemini architecture.
+- [docs/evaluation_report.md](docs/evaluation_report.md): Audited benchmark report separating live AI extraction from fixture baselines.
+- [docs/known_limitations.md](docs/known_limitations.md): Documented infrastructure constraints, OCR absence, and local SQLite behavior.
 
 ---
 
