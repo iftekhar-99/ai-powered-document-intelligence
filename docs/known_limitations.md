@@ -1,7 +1,7 @@
 # Known System Limitations and Infrastructure Constraints
 
 **Project**: AI-Powered Financial Document Intelligence System  
-**Last Updated**: November 19, 2026  
+**Last Updated**: December 13, 2026  
 
 This document details known limitations, environmental constraints, infrastructure dependencies, and operational boundaries of the current system.
 
@@ -10,17 +10,14 @@ This document details known limitations, environmental constraints, infrastructu
 ## 1. Host Infrastructure & External Dependencies
 
 ### A. Tesseract OCR Host Binary
-- **Current State**: Tesseract OCR (`tesseract`) is not installed on the local evaluation host (`which tesseract` returns empty).
-- **Impact**:
-  - Digital PDFs, multi-page PDFs, spreadsheets (`.xlsx`, `.xls`), and `.csv` files process with 100% functionality.
-  - Scanned PDF pages and bitmap image files (`.png`, `.jpg`, `.tiff`) degrade gracefully to `NEEDS_REVIEW` with an informative warning logged to `ProcessingEvent`. They do not crash the system.
-  - Backend integration test `test_ocr_genuine_integration.py` is safely skipped when Tesseract is absent.
-- **Resolution**:
-  Install Tesseract on Debian/Ubuntu/Pop!_OS:
+- **Historical Evaluation State (19 November 2026)**: Tesseract OCR (`tesseract`) was not installed on the original evaluation host (`which tesseract` returned empty), so `test_ocr_genuine_integration.py` was skipped and scanned samples degraded to `NEEDS_REVIEW`.
+- **Current Host State (13 December 2026)**: Tesseract `5.3.4` (`eng`, `osd`) is installed at `/usr/bin/tesseract`. `test_ocr_genuine_integration.py` passes, scanned PNG/JPG invoice fixtures (`12_scanned_image_invoice.png`, `13_scanned_image_invoice.jpg`) complete through `DocumentProcessor` via OCR (`INV-2026-012`, `$120.00`), and the full backend test suite passes **174 / 174**.
+- **Portability Note (Hosts Without Tesseract)**:
+  - On any new host where Tesseract is absent, digital PDFs, spreadsheets (`.xlsx`, `.xls`), and `.csv` files still process normally, while scanned PDF pages and bitmap image files (`.png`, `.jpg`, `.tiff`) degrade gracefully to `NEEDS_REVIEW` with an informative warning logged to `ProcessingEvent` and `test_ocr_genuine_integration.py` is skipped.
+  - To enable OCR on Debian/Ubuntu/Pop!_OS:
   ```bash
   sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng libtesseract-dev
   ```
-  Once installed, the system automatically detects the binary and activates genuine OCR without requiring code changes.
 
 ### B. Database Engines: SQLite vs. PostgreSQL + pgvector
 - **Current State**: The system automatically falls back to SQLite (`sqlite+aiosqlite:///./doc_intel.db`) when a PostgreSQL instance is not reachable at `localhost:5432`.
@@ -98,7 +95,7 @@ This document details known limitations, environmental constraints, infrastructu
 | :--- | :---: | :--- |
 | **Multi-Format Ingestion** | Completed | PDF, XLSX, XLS, CSV, images supported (100 MB limit) |
 | **1,000-Page PDF Processing** | Completed | 14,084.5 pages/sec streaming throughput verified |
-| **OCR Text Extraction** | Implemented | Verified on synthetic/fallback; host binary optional |
+| **OCR Text Extraction** | Completed (Host Verified) | Host Tesseract 5.3.4 (`eng`) verified on 13 Dec 2026 (`test_ocr_genuine_integration.py` + scanned PNG/JPG pipeline); graceful fallback on hosts without Tesseract |
 | **Gemini AI Extraction** | Completed | Live API verified on representative invoice ($N=1$); 100% accuracy |
 | **Financial Validation** | Completed | Arithmetic, required fields, and duplicate checks verified |
 | **Manual Review & Audit** | Completed | Mandatory justification, before/after audit records |

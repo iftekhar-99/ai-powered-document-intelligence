@@ -719,5 +719,45 @@
     "max_upload_size_mb": 100,
     "document_ingestion_success_rate_pct": 73.33,
     "live_gemini_embedding_status": "VERIFIED"
+  },
+  "ocr_followup_verification": {
+    "verification_date": "2026-12-13",
+    "note": "Follow-up verification after installing Tesseract OCR on host and fixing OCREngine low-resolution preprocessing/upscaling. Historical 2026-11-19 benchmark metrics above are preserved unchanged.",
+    "host_os": "Pop!_OS 24.04 LTS",
+    "tesseract_installed": true,
+    "tesseract_executable": "/usr/bin/tesseract",
+    "tesseract_version": "5.3.4",
+    "ocr_languages": [
+      "eng",
+      "osd"
+    ],
+    "genuine_ocr_integration_test": {
+      "test_file": "backend/tests/test_ocr_genuine_integration.py",
+      "status": "PASSED",
+      "mocked": false
+    },
+    "backend_test_suite_status": "174 PASSED, 0 SKIPPED",
+    "scanned_pipeline_verification": [
+      {
+        "document": "12_scanned_image_invoice.png",
+        "final_status": "completed",
+        "extraction_method": "OCR",
+        "ocr_confidence": 85.12,
+        "expected_invoice_number": "INV-2026-012",
+        "expected_total": "$120.00",
+        "recognized_invoice_number_present": true,
+        "recognized_total_present": true
+      },
+      {
+        "document": "13_scanned_image_invoice.jpg",
+        "final_status": "completed",
+        "extraction_method": "OCR",
+        "ocr_confidence": 90.29,
+        "expected_invoice_number": "INV-2026-012",
+        "expected_total": "$120.00",
+        "recognized_invoice_number_present": true,
+        "recognized_total_present": true
+      }
+    ]
   }
 }

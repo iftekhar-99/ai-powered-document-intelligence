@@ -1,218 +1,150 @@
 # AI-Powered Financial Document Intelligence System
 
-A modular monolithic application designed to ingest financial documents (PDFs up to ~1,000 pages, scans, multi-sheet workbooks, CSVs), extract structured invoice data using Google Gemini with strict schema enforcement, validate mathematical and accounting consistency deterministically, and provide hybrid semantic search.
+A modular monolith for ingesting financial documents, extracting structured invoice data with Google Gemini, validating financial consistency deterministically, and searching documents with keyword, semantic, and hybrid retrieval.
 
-## Project References
+## Project links
 
-- **Portfolio showcase:** [iftekhar-mohammed-aritro.vercel.app](https://iftekhar-mohammed-aritro.vercel.app/) — project overview and portfolio.
-- **Source code:** [GitHub repository](https://github.com/iftekhar-99/ai-powered-document-intelligence).
+- **Portfolio showcase:** https://iftekhar-mohammed-aritro.vercel.app/
+- **Source repository:** https://github.com/iftekhar-99/ai-powered-document-intelligence
 
-The portfolio link is a project showcase; follow the local setup instructions below to run the full application stack.
+The portfolio is the public project showcase. The full FastAPI + React application can be run locally using the instructions below; do not describe the portfolio URL as a live API deployment.
 
----
+## Main capabilities
 
-## 1. System Overview
+- PDF, XLSX, XLS, CSV, PNG, JPG, and TIFF ingestion (100 MB upload limit).
+- Page-by-page PDF parsing with PyMuPDF; spreadsheet parsing with OpenPyXL/xlrd and CSV parsing with Python's `csv` module.
+- Structured invoice extraction with Google Gemini and Pydantic schema validation.
+- Source-chunk evidence validation, deterministic accounting checks, duplicate detection, and human-in-the-loop corrections with audit records.
+- Keyword, semantic, and hybrid search using Reciprocal Rank Fusion (RRF).
+- React/TypeScript review interface backed by FastAPI.
 
-### Core Capabilities
-- **Multi-Format Ingestion**: Native streaming ingestion for digital PDFs, spreadsheets (`.xlsx`, `.xls`), and CSVs, with fallback handling for scanned images (`.png`, `.jpg`, `.tiff`).
-- **High-Volume Document Streaming**: Page-by-page generator pipeline capable of streaming 1,000-page PDF ledgers at **14,084.5 pages/second** with $O(1)$ memory consumption.
-- **Configurable LLM Extraction**: Structured extraction powered by Google Gemini (`gemini-flash-lite-latest`, `v1beta`) with Pydantic v2 JSON schema validation, temperature 0.0, and chunk citation verification.
-- **Deterministic Financial Validation**: Strict arithmetic validation ($\text{subtotal} + \text{tax} = \text{total}$ with $\pm \$0.01$ rounding tolerance), mandatory field checks, and cross-document duplicate invoice detection.
-- **Human-in-the-Loop Review & Audit Trail**: React review dashboard with field-level chunk evidence inspection, mandatory justification for manual edits, and immutable before/after audit logs.
-- **Hybrid Search Engine**: Combines full-text/tokenized search with dense vector embeddings (`gemini-embedding-2`, 768 dimensions) fused via Reciprocal Rank Fusion (RRF).
+## Technology stack and execution modes
 
----
+| Area | Local development mode recorded in evaluation | Configured production target |
+|---|---|---|
+| API | FastAPI, Python 3.12 | FastAPI |
+| UI | React 18, TypeScript, Vite | React frontend |
+| Database | SQLite via aiosqlite | PostgreSQL 16 + pgvector |
+| Background processing | FastAPI BackgroundTasks / inline | Redis + Celery |
+| AI | Gemini `gemini-flash-lite-latest` | Gemini API |
+| Embeddings | Gemini `gemini-embedding-2`, 768 dimensions | Gemini API |
+| OCR | Optional system Tesseract binary (`5.3.4` verified locally on 2026-12-13) | Tesseract configured in container target |
 
-## 2. Technology Stack & Architecture
+PostgreSQL/pgvector, Redis, and Celery are configured production targets. The recorded evaluation environment used SQLite and inline task execution; do not present the production target as an environment that was already load-tested.
 
-| Layer | Technologies |
-| :--- | :--- |
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons |
-| **Backend API** | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Celery |
-| **Active Local DB** | SQLite 3 via `aiosqlite` with foreign key PRAGMA enforcement & in-memory cosine similarity |
-| **Production DB Target** | PostgreSQL 16 with native `pgvector` extension (`HNSW`/`IVFFlat`) — Dockerized |
-| **Active Task Runner**| Inline execution via FastAPI `BackgroundTasks` (`PROCESSING_MODE=inline`) |
-| **Production Queue** | Redis 7 + Celery distributed background workers — Dockerized |
-| **Document Parsers** | PyMuPDF (`fitz`), OpenPyXL, xlrd, Python built-in `csv`, Pillow |
-| **AI LLM Extraction**| Google Gemini Developer API (`gemini-flash-lite-latest`, `v1beta`) via `google-genai` SDK |
-| **Vector Embeddings** | Google Gemini Embeddings API (`gemini-embedding-2`, 768-dim) |
-| **Test Suites** | Pytest, Pytest-Asyncio, Vitest, React Testing Library |
-
-For complete architectural diagrams and entity relationship models, see [docs/architecture.md](docs/architecture.md).
-
----
-
-## 3. Environment Modes: Local Development vs. Production Target
-
-The system cleanly distinguishes between the verified **Local Development Environment** and the containerized **Production Target**:
-
-```
-+-----------------------------------------------------------------------------------+
-| LOCAL DEVELOPMENT MODE (Active & Verified)                                         |
-| • Database: SQLite 3 (./doc_intel.db) via aiosqlite                               |
-| • Background Processing: Inline FastAPI BackgroundTasks (PROCESSING_MODE=inline)  |
-| • Vector Search: In-memory Cosine Similarity across JSON-persisted vector arrays    |
-| • OCR: Graceful degradation (scanned files mark NEEDS_REVIEW if Tesseract absent)  |
-+-----------------------------------------------------------------------------------+
-                                         │  (Deploy via Docker Compose)
-                                         ▼
-+-----------------------------------------------------------------------------------+
-| PRODUCTION TARGET (Configured in docker-compose.yml)                              |
-| • Database: PostgreSQL 16 + pgvector (native vector indexes)                      |
-| • Background Processing: Redis 7 + Celery distributed background task workers     |
-| • Vector Search: Database-native pgvector cosine distance (<->)                   |
-| • OCR: Containerized Tesseract OCR engine with tesseract-ocr-eng packages         |
-+-----------------------------------------------------------------------------------+
-```
-
-> [!NOTE]
-> Local development mode is tested, verified, and active. Production targets (PostgreSQL, Redis, Celery) are configured in `docker-compose.yml` but have not been executed on this host. Do not claim production services or host OCR are active in local mode.
-
----
-
-## 4. Quickstart & Installation
+## Local setup
 
 ### Prerequisites
-- **Python**: 3.12+ (tested on Python 3.12.3)
-- **Node.js**: 18+ (tested on Node 20 / npm 10)
-- **Git**
 
----
+- Python 3.12+
+- Node.js 18+
+- Git
+- A Gemini API key for live LLM extraction and embeddings
+- Tesseract OCR for scanned-image and scanned-PDF processing
 
-### Step 1: Environment Configuration
-Copy the documented environment template:
+### Configure environment
+
 ```bash
 cp .env.example .env
 ```
 
-#### Safe Gemini API Key Configuration
-To enable live AI extraction and semantic embeddings, add your Gemini API key to `.env`:
+Set the following values in `.env` (never commit this file):
+
 ```ini
-GEMINI_API_KEY="your-gemini-api-key-here"
+GEMINI_API_KEY="your-gemini-api-key"
 GEMINI_MODEL="gemini-flash-lite-latest"
 GOOGLE_GENAI_API_VERSION="v1beta"
 GEMINI_EMBEDDING_MODEL="gemini-embedding-2"
 EMBEDDING_DIMENSION=768
 ```
-- **Security Guarantee**: `.env` is listed in `.gitignore` and is never committed.
-- Keys are loaded strictly into memory by `Pydantic BaseSettings`.
-- All logging streams pass through `mask_secret()` to redact credentials from logs and API errors.
 
----
-
-### Step 2: Backend Setup (FastAPI)
+### Start the backend
 
 ```bash
 cd backend
-
-# Create and activate Python virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
-
-# Install dependencies
 pip install -r requirements.txt
-
-# Start FastAPI server in local development mode
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
-- **Backend API**: `http://localhost:8000`
-- **Interactive OpenAPI Documentation**: `http://localhost:8000/api/v1/docs`
-- **System Capabilities**: `http://localhost:8000/api/v1/capabilities`
-- **Health Check**: `http://localhost:8000/api/v1/health`
 
----
+- API: http://localhost:8000
+- OpenAPI docs: http://localhost:8000/api/v1/docs
+- Capabilities: http://localhost:8000/api/v1/capabilities
+- Health: http://localhost:8000/api/v1/health
 
-### Step 3: Frontend Setup (React + Vite)
+### Start the frontend
 
-In a new terminal window:
+In another terminal:
+
 ```bash
 cd frontend
-
-# Install Node dependencies
 npm install
-
-# Start Vite development server
 npm run dev
 ```
-- **Frontend Dashboard**: `http://localhost:5173`
 
----
+- UI: http://localhost:5173
 
-## 5. How Document Processing & AI Extraction Work
+## Document processing flow
 
-1. **Ingestion & Storage**:
-   - Files uploaded to `POST /api/v1/documents/upload` are validated against strictly whitelisted extensions and verified via 512-byte magic signatures.
-   - Files are streamed in 64 KB chunks while incrementally computing SHA-256 hashes. Maximum file size is strictly capped at **100 MB** (`MAX_UPLOAD_SIZE_MB = 100`).
-2. **Chunk Extraction**:
-   - **Digital PDFs**: Extracted page-by-page using PyMuPDF generators.
-   - **Spreadsheets**: Sheet-by-sheet extraction via OpenPyXL and Python csv in 50-row chunks with column headers preserved.
-   - **Scanned Images**: Checked for host Tesseract OCR. If unavailable, logs an informative event and safely marks document `NEEDS_REVIEW` without crashing.
-3. **Context Preparation**:
-   - `ContextPreparationService` segments document chunks into bounded `ExtractionContext` objects (max 30,000 characters) using 8 normalized detection weights (invoice keywords, date formats, total keywords).
-4. **Gemini Extraction**:
-   - `GeminiProvider` submits context to `gemini-flash-lite-latest` (`v1beta`) with temperature 0.0.
-   - Results are strictly validated against Pydantic v2 schema `DocumentExtractionResponse`.
-   - `EvidenceValidator` verifies that citations match raw chunk text before persisting.
-5. **Validation & Auditing**:
-   - Deterministic accounting rules verify arithmetic ($\text{subtotal} + \text{tax} = \text{total}$) and flag missing numbers or cross-document duplicates.
-   - Manual corrections require structured business justification, write immutable audit records, and trigger automatic revalidation.
+1. Uploads are checked against allowed extensions and file signatures, streamed in 64 KB blocks, hashed with SHA-256, and limited to 100 MB.
+2. Digital PDFs are read page-by-page using PyMuPDF. Workbooks and CSVs use tabular parsers. Scanned pages/images require Tesseract OCR.
+3. Text chunks are segmented into bounded extraction contexts.
+4. Gemini returns structured JSON, which is validated against Pydantic schemas.
+5. Evidence citations are checked against source chunks before persistence.
+6. Deterministic rules verify totals, required fields, and duplicates. Manual edits require a reason and are written to an audit trail.
+7. Search combines keyword and semantic results with RRF.
 
----
+## Test and evaluation evidence
 
-## 6. Verification, Testing & Evaluation
+**Recorded evaluation baseline (19 November 2026 — not rerun in full):**
 
-### 1. Backend Pytest Suite
+- Backend (19 Nov 2026): **173 passed, 1 skipped** (the genuine OCR integration test was skipped because Tesseract was absent on the original evaluation host).
+- Frontend: **15 passed** across 3 test suites.
+- Frontend production build: **passed** with 0 reported errors.
+- Live Gemini extraction: **1 representative invoice (N=1)**, 8/8 header fields and 2/2 line items matched; recorded latency 9,493.66 ms.
+- Controlled fixture baseline: 13 invoices / 104 fields, 100% against ground-truth fixtures. This is not 13 live Gemini runs.
+- Streaming benchmark: 1,000-page digital PDF parsed/chunked in 0.071 seconds (14,084.5 pages/second). This is parser throughput, not end-to-end LLM throughput.
+
+**Follow-up host OCR verification (13 December 2026):**
+
+- Installed `tesseract-ocr`, `tesseract-ocr-eng`, and `libtesseract-dev` (`tesseract 5.3.4`, languages `eng`, `osd`).
+- Genuine OCR integration test (`backend/tests/test_ocr_genuine_integration.py`): **passed** against `/usr/bin/tesseract`.
+- Scanned-invoice pipeline verification (`12_scanned_image_invoice.png`, `13_scanned_image_invoice.jpg` via `DocumentProcessor`): both completed via `OCR`, recognizing `INV-2026-012` and `$120.00` (mean confidences `85.12` and `90.29`).
+- Full backend suite after OCR setup: **174 passed, 0 skipped**.
+
+Run the local tests with:
+
 ```bash
 PYTHONPATH=backend backend/.venv/bin/pytest backend/tests
-```
-- **Result**: **173 passed, 1 skipped** (genuine OCR skipped due to missing host binary).
-
-### 2. Frontend Vitest Suite
-```bash
 npm --prefix frontend test -- --run
-```
-- **Result**: **15 passed** across 3 test suites (`App.test.tsx`, `InvoiceReview.test.tsx`, `Search.test.tsx`).
-
-### 3. Frontend Production Build
-```bash
 npm --prefix frontend run build
 ```
-- **Result**: TypeScript compilation (`tsc`) and Vite build passed with **0 errors**.
 
-### 4. End-to-End Evaluation Benchmark
+Run the benchmark harness with:
+
 ```bash
-# Generate synthetic benchmark suite (15 documents + ground-truth JSONs)
 backend/.venv/bin/python backend/scripts/generate_evaluation_dataset.py
-
-# Execute full evaluation harness
 backend/.venv/bin/python backend/scripts/run_evaluation.py
 ```
-- **Benchmark Results**:
-  - **Live Gemini Extraction**: **100.0% accuracy** on representative test document ($N=1$ invoice, 8 fields, 2 line items, 9,493.66 ms latency).
-  - **Controlled Synthetic Baseline**: **100.0% accuracy** across 13 invoices / 104 fields on ground-truth fixtures.
-  - **1,000-Page PDF Throughput**: **14,084.5 pages/second** (0.071s processing time).
-  - **Financial Validation**: Successfully detected arithmetic mismatches, missing fields, and duplicate invoices.
 
-For the full audited evaluation report, see [docs/evaluation_report.md](docs/evaluation_report.md) and machine-readable data in [docs/evaluation_results.json](docs/evaluation_results.json).
+## Documentation index
 
----
+- [Architecture and data model](docs/architecture.md)
+- [Evaluation report](docs/evaluation_report.md)
+- [Machine-readable evaluation results](docs/evaluation_results.json)
+- [5-7 minute demo walkthrough](docs/demo_walkthrough.md)
+- [AI development disclosure](docs/ai_development_disclosure.md)
+- [Known limitations](docs/known_limitations.md)
+- [Tesseract OCR setup](docs/tesseract_setup.md)
+- [Assessment submission checklist](docs/submission_checklist.md)
+- [Assessment submission note](docs/assessment_submission_note.md)
+- [Technical assessment report (PDF)](docs/assessment_report.pdf)
 
-## 7. Project Documentation Index
+## Important limitations
 
-- [docs/architecture.md](docs/architecture.md): Complete architecture diagram, data lifecycles, and database entity relationships.
-- [docs/demo_walkthrough.md](docs/demo_walkthrough.md): Step-by-step 5–7 minute demonstration script with exact synthetic test filenames and click actions.
-- [docs/ai_development_disclosure.md](docs/ai_development_disclosure.md): Factual disclosure of development-time AI tools and runtime Gemini architecture.
-- [docs/evaluation_report.md](docs/evaluation_report.md): Audited benchmark report separating live AI extraction from fixture baselines.
-- [docs/known_limitations.md](docs/known_limitations.md): Documented infrastructure constraints, OCR absence, and local SQLite behavior.
-
----
-
-## 8. Known Limitations & Constraints Summary
-
-1. **Host OCR Absence**: Tesseract OCR is not installed on the local evaluation host (`which tesseract` is empty). Bitmap images (`.png`, `.jpg`, `.tiff`) degrade gracefully to `NEEDS_REVIEW` with explicit warnings. To install on Ubuntu/Debian:
-   ```bash
-   sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
-   ```
-2. **Single Live AI Evaluation Sample**: Live Gemini extraction was verified on representative synthetic test documents ($N=1$ in benchmark, $N=1$ in Task 4D.1). Batch live AI extraction was omitted for invoices 2–13 to conserve API quota.
-3. **Local Dev SQLite vs. Production pgvector**: SQLite computes cosine similarity in-memory; high-throughput production requires PostgreSQL 16 with native `pgvector` indexing (`docker compose up db redis`).
-4. **No Authentication / RBAC**: REST endpoints and the UI do not enforce multi-user permissions in this development tier.
+- In the original 19 November 2026 evaluation environment Tesseract was not installed, so scanned images and scanned PDF pages fell back to `NEEDS_REVIEW` and the OCR integration test was skipped. Host Tesseract (`5.3.4`, `eng`) was subsequently installed and verified on 13 December 2026 (**174 passed, 0 skipped**); hosts without Tesseract still degrade gracefully to `NEEDS_REVIEW`.
+- The live Gemini benchmark sample is small (N=1). Do not generalize it as model accuracy across arbitrary documents.
+- The fixture baseline validates deterministic schema/persistence behavior; it is not a live-LLM evaluation set.
+- The recorded local mode used SQLite and inline background processing. PostgreSQL/pgvector and Redis/Celery are configured targets.
+- Authentication and role-based access control are not implemented in this project tier. Do not expose it publicly for multi-user production use without additional security work.

@@ -1,101 +1,47 @@
-# AI Development Disclosure & Runtime LLM Architecture
+# AI Development Disclosure and Runtime AI Architecture
 
-**Project**: AI-Powered Financial Document Intelligence System  
-**Document Version**: 1.0  
-**Date**: November 19, 2026  
+**Project:** AI-Powered Financial Document Intelligence System  
+**Portfolio showcase:** https://iftekhar-mohammed-aritro.vercel.app/  
+**Source repository:** https://github.com/iftekhar-99/ai-powered-document-intelligence
 
----
+## 1. Development-time AI assistance
 
-## 1. AI Coding Assistance During Development
+An agentic AI coding assistant (Antigravity by Google DeepMind) was used collaboratively during development. The recorded scope included assistance with architecture and scaffolding, Pydantic schemas and TypeScript interfaces, service implementation, test generation, and synthetic benchmark tooling.
 
-In accordance with responsible engineering standards, this document discloses how AI coding assistance was utilized during the development of this project, how AI is utilized at runtime, and where deterministic software engineering practices were applied.
+AI assistance was used as a development aid, not as a substitute for engineering verification. The project documentation records regression testing, schema/type validation, and a methodological audit that separated true live Gemini calls from ground-truth fixture checks. Reported test totals are 173 backend tests passed and 1 skipped (OCR host dependency unavailable), plus 15 frontend tests passed.
 
-### 1.1 Development-Time AI Usage
-An agentic AI coding assistant (Antigravity by Google DeepMind) was used collaboratively throughout the implementation phases to accelerate system development:
-- **Architecture & Scaffolding**: Initial repository structure, Docker Compose definitions, FastAPI endpoint boilerplate, and Vite frontend scaffolding.
-- **Schema Authoring**: Pydantic v2 data models (`DocumentExtractionResponse`, `InvoiceExtraction`, `InvoiceLineItemExtraction`, `SourceEvidence`) and TypeScript interfaces.
-- **Service Implementation**: Writing parsers, orchestrators, adapters (`GeminiProvider`), search algorithms (Reciprocal Rank Fusion), and database models.
-- **Test Generation**: Generating comprehensive Pytest test suites (174 backend tests) and Vitest component specs (15 frontend tests).
-- **Synthetic Benchmark Creation**: Scripting the 15-document evaluation suite and ground-truth JSON files.
+## 2. Runtime AI use
 
-### 1.2 Human Engineering & Rigorous Verification
-All AI-generated code underwent continuous testing, review, and empirical verification:
-- **Regression Testing**: Every development task required passing the complete backend test suite and frontend unit/build suites.
-- **Static Analysis & Schema Validation**: Strict Pydantic v2 schemas and TypeScript compiler verification (`tsc && vite build`) enforced compile-time type safety.
-- **Methodological Auditing (Task 5A.1)**: When the evaluation harness initially reported an ambiguous 100% accuracy claim across 13 invoices, a rigorous pre-release audit traced the discrepancy, identified that 12 invoices were evaluated against ground truth directly rather than through live API calls, and corrected the documentation to strictly separate live AI metrics from fixture baselines.
+The application uses Google's Gemini Developer API for two runtime capabilities:
 
----
+- **Structured invoice extraction:** `gemini-flash-lite-latest`, via the `google-genai` SDK and `v1beta` API. The response is requested as JSON and validated against Pydantic schemas.
+- **Semantic embeddings:** `gemini-embedding-2`, with 768-dimensional vectors for semantic retrieval.
 
-## 2. Runtime AI Capabilities: Google Gemini Integration
+The Gemini API key is supplied through environment configuration. It must not be committed to source control or included in screenshots or recordings.
 
-At runtime, the application leverages the **Google Gemini Developer API** for two core capabilities:
+## 3. Deterministic controls around model output
 
-### 2.1 Structured Invoice Extraction
-- **Model**: `gemini-flash-lite-latest`
-- **API Version**: `v1beta` (Interactions API)
-- **SDK**: Official `google-genai` Python library
-- **Operational Parameters**:
-  - `temperature: 0.0` (zero sampling entropy to enforce strict determinism)
-  - `response_mime_type: "application/json"`
-  - `max_output_tokens: 8000`
-  - `timeout: 120` seconds
-- **Role**: Converting unstructured natural language text chunks from invoices, receipts, and spreadsheets into structured JSON conforming to `DocumentExtractionResponse`.
+The application does not rely on the LLM for accounting arithmetic or critical data-integrity rules. Deterministic components are responsible for:
 
-### 2.2 Semantic Vector Embeddings
-- **Model**: `gemini-embedding-2`
-- **API Version**: `v1beta`
-- **Output Dimensionality**: 768 dimensions
-- **Batching**: 50 chunks per batch request via `batchEmbedContents`
-- **Role**: Computing dense semantic representations of document chunks and natural language search queries to power vector similarity matching.
+- Parsing digital PDF text, spreadsheet cells, and CSV data.
+- Segmenting source text into bounded extraction contexts.
+- Validating model responses against typed schemas.
+- Checking source chunk identifiers and quoted evidence.
+- Reconciling subtotal, tax, and total values with a small rounding tolerance.
+- Detecting missing required fields and duplicate invoices.
+- Recording manual corrections with a required justification and audit history.
+- Combining keyword and semantic search rankings using Reciprocal Rank Fusion.
 
----
+## 4. Evaluation caveats
 
-## 3. Deterministic Software Engineering vs. AI Roles
+The recorded live Gemini benchmark covered one representative invoice (N=1). Its 8/8 header-field and 2/2 line-item result should be described as a single-sample trial, not general model accuracy. The separate 13-invoice / 104-field synthetic baseline used ground-truth fixtures and is not 13 live Gemini extractions.
 
-A foundational architectural decision in this system is that **AI is never trusted to perform mathematical calculations, accounting reconciliations, or critical integrity checks**. The division of responsibility is strictly partitioned:
+The recorded test run reported 173 backend tests passed and 1 skipped because Tesseract was unavailable, plus 15 frontend tests passed. These totals are inherited from the recorded test evidence and were not rerun during this documentation update.
 
-| System Component | Execution Paradigm | Method / Technology | Why This Approach Was Chosen |
-| :--- | :--- | :--- | :--- |
-| **Document Streaming** | **Deterministic** | PyMuPDF page-by-page generator | Guaranteed $O(1)$ memory, 14,000+ pages/sec throughput. |
-| **Tabular Parsing** | **Deterministic** | OpenPyXL, xlrd, Python csv | Accurate cell grid coordinates, preserved column headers. |
-| **Boundary Segmentation** | **Deterministic** | Weighted heuristic scoring (8 weights) | Predictable windowing, prevents token overflow. |
-| **Unstructured Extraction** | **Generative AI** | Gemini `gemini-flash-lite-latest` | High flexibility across varied visual and textual invoice layouts. |
-| **Citation Verification** | **Deterministic** | String substring & chunk ID validation | Rejects fabricated citations and ungrounded hallucinations. |
-| **Schema Validation** | **Deterministic** | Pydantic v2 strict models | Guarantees type safety and rejects malformed JSON. |
-| **Financial Validation** | **Deterministic** | Python `Decimal` arithmetic rules | Absolute mathematical precision ($\pm \$0.01$). LLMs are prone to arithmetic errors. |
-| **Duplicate Detection** | **Deterministic** | Relational SQL queries on hashes & keys | Prevents duplicate vendor disbursements. |
-| **Manual Correction Audit** | **Deterministic** | Immutable relational audit log | Mandates business justification and compliance accountability. |
-| **Hybrid Search Ranking** | **Hybrid (AI + Deterministic)**| Cosine similarity + SQL LIKE + RRF | Balances exact keyword matching with semantic intent. |
+## 5. Prompt implementation reference
 
----
+The runtime extraction prompt is maintained in the source code at:
 
-## 4. How Extraction Guardrails Constrain LLM Behavior
+`backend/app/services/extraction/prompt_builder.py`
 
-To mitigate common LLM risks (hallucinations, fabricated numbers, format drift), four layers of runtime guardrails are enforced:
-
-1. **Strict Pydantic v2 Schema Enforcement**:
-   Gemini is constrained to output structured JSON matching the Pydantic definition. Malformed payloads or missing required schema properties fail validation immediately.
-2. **Source Evidence Citations**:
-   Every extracted field (`ExtractedField`) requires a `SourceEvidence` citation containing a valid `source_chunk_id`. The `EvidenceValidator` verifies that:
-   - The cited chunk ID actually exists in the source document.
-   - If quotation text is provided, the substring exists within the raw chunk content.
-   - Fields failing evidence verification are flagged and recorded as unsupported.
-3. **Conservative Ambiguity Handling**:
-   The extraction prompt builder explicitly instructs the model:
-   > *"If an invoice number or invoice date is missing, ambiguous, or cannot be confirmed from text, return `null`. Never guess or fabricate financial values."*
-   In evaluation, ambiguous dates such as `03/04/05` and pro-forma quotes lacking invoice numbers were successfully extracted as `None/NULL`.
-4. **Mandatory Human-in-the-Loop Review**:
-   Extracted data is never auto-committed as final without human visibility. The React dashboard displays extracted fields alongside raw chunk quotations, visual validation badges, and mandatory justification logging for any corrections.
-
----
-
-## 5. Known Limitations & AI-Specific Risks
-
-1. **Single Live Trial Benchmark**:
-   While the live Gemini API was verified with 100% accuracy on representative synthetic test documents ($N=1$ in benchmark, $N=1$ in Task 4D.1), batch live extraction across all 15 benchmark documents was not run during the benchmark harness to avoid cloud costs and rate limits. Performance on untried layouts should be verified through pilot testing.
-2. **API Latency & Rate Limits**:
-   The Gemini Developer API introduces network latency (typically 5–9 seconds per document extraction) and is subject to requests-per-minute (RPM) quotas. In production, requests should be decoupled using Celery and Redis with backoff retries.
-3. **Complex Freeform Spreadsheets**:
-   While standard tabular spreadsheets and CSV files parse cleanly, freeform spreadsheets with arbitrary merged cells, nested subtables, or multi-directional layouts may require manual correction in the review dashboard.
-4. **Date Ambiguity**:
-   International date conventions (`DD/MM/YYYY` vs. `MM/DD/YYYY`) remain challenging without locale metadata. The system intentionally resolves ambiguous dates to `NULL` to prevent erroneous financial postings.
+Reviewers can inspect this file in the public source repository. It contains the runtime extraction instructions; the disclosure above summarizes the development-time use of AI assistance and runtime model boundaries.

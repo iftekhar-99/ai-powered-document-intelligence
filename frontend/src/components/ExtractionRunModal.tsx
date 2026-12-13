@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DocumentItem, ExtractionRunItem } from '../types';
 import {
   triggerInvoiceExtraction,
@@ -27,6 +27,7 @@ export const ExtractionRunModal: React.FC<ExtractionRunModalProps> = ({
   const [run, setRun] = useState<ExtractionRunItem | null>(null);
   const [starting, setStarting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const initiatedDocIdRef = useRef<string | null>(null);
 
   const startExtraction = async () => {
     setStarting(true);
@@ -43,6 +44,11 @@ export const ExtractionRunModal: React.FC<ExtractionRunModalProps> = ({
   };
 
   useEffect(() => {
+    // Guard against React StrictMode double-invoking effects in development.
+    if (initiatedDocIdRef.current === document.id) {
+      return;
+    }
+    initiatedDocIdRef.current = document.id;
     startExtraction();
   }, [document.id]);
 

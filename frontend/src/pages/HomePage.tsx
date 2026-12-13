@@ -91,8 +91,10 @@ export const HomePage: React.FC = () => {
     }
   }, []);
 
-  const loadDocuments = useCallback(async () => {
-    setDocsLoading(true);
+  const loadDocuments = useCallback(async (silent = false) => {
+    if (!silent) {
+      setDocsLoading(true);
+    }
     try {
       const response: DocumentListResponse = await fetchDocuments({
         page,
@@ -107,7 +109,9 @@ export const HomePage: React.FC = () => {
     } catch (err) {
       console.error('Failed to load documents:', err);
     } finally {
-      setDocsLoading(false);
+      if (!silent) {
+        setDocsLoading(false);
+      }
     }
   }, [page, pageSize, filters]);
 
@@ -120,8 +124,25 @@ export const HomePage: React.FC = () => {
     loadDocuments();
   }, [loadDocuments]);
 
+  const hasActiveDocuments = documents.some((doc) =>
+    ['uploaded', 'queued', 'processing'].includes(doc.status.toLowerCase())
+  );
+
+  useEffect(() => {
+    if (!hasActiveDocuments) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      loadDocuments(true);
+      loadMetrics();
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [hasActiveDocuments, loadDocuments, loadMetrics]);
+
   const handleUploadSuccess = (_batch: UploadBatchResponse) => {
-    loadDocuments();
+    loadDocuments(true);
     loadMetrics();
   };
 
@@ -133,11 +154,15 @@ export const HomePage: React.FC = () => {
 
   const handleTriggerProcess = async (id: string) => {
     try {
+      setDocuments((prev) =>
+        prev.map((doc) => (doc.id === id ? { ...doc, status: 'processing' } : doc))
+      );
       await triggerProcessing(id);
-      await loadDocuments();
+      await loadDocuments(true);
       await loadMetrics();
     } catch (err) {
       console.error('Failed to trigger processing:', err);
+      await loadDocuments(true);
     }
   };
 
@@ -254,7 +279,7 @@ export const HomePage: React.FC = () => {
                 onFilterChange={handleFilterChange}
                 onViewDetails={(doc) => setSelectedDoc(doc)}
                 onDeleteDocument={handleDeleteDocument}
-                onRefresh={loadDocuments}
+                onRefresh={() => loadDocuments(false)}
                 onTriggerProcess={handleTriggerProcess}
                 onExtractInvoices={(doc) => setExtractingDoc(doc)}
               />
@@ -388,7 +413,7 @@ export const HomePage: React.FC = () => {
                   onFilterChange={handleFilterChange}
                   onViewDetails={(doc) => setSelectedDoc(doc)}
                   onDeleteDocument={handleDeleteDocument}
-                  onRefresh={loadDocuments}
+                  onRefresh={() => loadDocuments(false)}
                   onTriggerProcess={handleTriggerProcess}
                   onExtractInvoices={(doc) => setExtractingDoc(doc)}
                 />
@@ -477,16 +502,23 @@ export const HomePage: React.FC = () => {
         <DocumentDetailModal
           document={selectedDoc}
           onClose={() => setSelectedDoc(null)}
-          onProcessingComplete={loadDocuments}
+          onProcessingComplete={() => {
+            loadDocuments(true);
+            loadMetrics();
+          }}
         />
 
         {/* AI Extraction Run Modal */}
         {extractingDoc && (
           <ExtractionRunModal
             document={extractingDoc}
-            onClose={() => setExtractingDoc(null)}
+            onClose={() => {
+              setExtractingDoc(null);
+              loadMetrics();
+            }}
             onViewInvoices={(_docId) => {
               setExtractingDoc(null);
+              loadMetrics();
               setActiveView('invoices');
             }}
           />

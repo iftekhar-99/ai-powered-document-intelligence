@@ -269,6 +269,9 @@ async def process_document(
             detail=f"Document with ID '{document_id}' not found.",
         )
 
+    document.status = DocumentStatus.QUEUED.value
+    await db.commit()
+
     # Dispatch to background task or Celery
     mode = dispatch_document_processing(
         document_id=document.id,

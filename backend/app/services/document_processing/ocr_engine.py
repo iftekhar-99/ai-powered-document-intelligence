@@ -69,14 +69,11 @@ class OCREngine:
         angle = self._detect_skew_angle(gray)
         deskewed = self._rotate_image(gray, angle)
 
-        # Contrast enhancement (CLAHE)
+        # Enhance contrast via CLAHE while preserving thin character strokes
         clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
         contrast_enhanced = clahe.apply(deskewed)
 
-        # Gentle median blur to eliminate salt-and-pepper noise
-        denoised = cv2.medianBlur(contrast_enhanced, 3)
-
-        return denoised, angle
+        return contrast_enhanced, angle
 
     def _detect_skew_angle(self, gray: np.ndarray) -> float:
         """Detect text orientation skew angle using minAreaRect on thresholded points."""
@@ -151,9 +148,23 @@ class OCREngine:
             pytesseract.pytesseract.tesseract_cmd = self.tesseract_cmd
             preprocessed, skew_angle = self.preprocess_image(image)
 
+            # Upscale low-resolution images in recognize() so Tesseract receives ~24-36px glyphs
+            # while keeping preprocess_image() output dimensions unchanged.
+            ocr_input = preprocessed
+            h, w = preprocessed.shape[:2]
+            if 0 < max(h, w) < 2000:
+                scale = min(3.0, max(2.0, 2400.0 / max(h, w)))
+                ocr_input = cv2.resize(
+                    preprocessed,
+                    None,
+                    fx=scale,
+                    fy=scale,
+                    interpolation=cv2.INTER_CUBIC,
+                )
+
             active_lang = lang or self.language
             ocr_data = pytesseract.image_to_data(
-                preprocessed,
+                ocr_input,
                 lang=active_lang,
                 output_type=Output.DICT,
                 timeout=self.timeout,

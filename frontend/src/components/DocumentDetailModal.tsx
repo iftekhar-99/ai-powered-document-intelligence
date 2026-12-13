@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   DocumentChunk,
   DocumentDetail,
@@ -56,8 +56,12 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   const [chunkSourceType, setChunkSourceType] = useState<string>('');
   const [expandedChunkIndex, setExpandedChunkIndex] = useState<number | null>(null);
 
-  const loadDocumentDetails = useCallback(async (docId: string) => {
-    setLoading(true);
+  const wasActiveRef = useRef(false);
+
+  const loadDocumentDetails = useCallback(async (docId: string, silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await fetchDocumentDetails(docId);
@@ -69,12 +73,16 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
         setError('Failed to load document details.');
       }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
-  const loadChunks = useCallback(async (docId: string, pageNum: number, sourceType?: string) => {
-    setChunksLoading(true);
+  const loadChunks = useCallback(async (docId: string, pageNum: number, sourceType?: string, silent = false) => {
+    if (!silent) {
+      setChunksLoading(true);
+    }
     try {
       const data = await fetchDocumentChunks(docId, {
         page: pageNum,
@@ -87,22 +95,60 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     } catch (err: unknown) {
       console.error('Failed to load chunks:', err);
     } finally {
-      setChunksLoading(false);
+      if (!silent) {
+        setChunksLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (document) {
+      wasActiveRef.current = ['uploaded', 'queued', 'processing'].includes(
+        document.status.toLowerCase()
+      );
       loadDocumentDetails(document.id);
       loadChunks(document.id, 1);
       setChunkPage(1);
       setChunkSourceType('');
       setProcessSuccessMsg(null);
     } else {
+      wasActiveRef.current = false;
       setDetail(null);
       setChunks([]);
     }
   }, [document, loadDocumentDetails, loadChunks]);
+
+  const isDetailActive = Boolean(
+    detail && ['uploaded', 'queued', 'processing'].includes(detail.status.toLowerCase())
+  );
+
+  useEffect(() => {
+    if (!detail) {
+      return;
+    }
+
+    if (isDetailActive) {
+      wasActiveRef.current = true;
+      const interval = setInterval(() => {
+        loadDocumentDetails(detail.id, true);
+        loadChunks(detail.id, chunkPage, chunkSourceType, true);
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+
+    if (wasActiveRef.current) {
+      wasActiveRef.current = false;
+      onProcessingComplete?.();
+    }
+  }, [
+    detail,
+    isDetailActive,
+    chunkPage,
+    chunkSourceType,
+    loadDocumentDetails,
+    loadChunks,
+    onProcessingComplete,
+  ]);
 
   const handleTriggerProcess = async () => {
     if (!document) return;
@@ -110,13 +156,21 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     setError(null);
     setProcessSuccessMsg(null);
     try {
-      const summary: ProcessingSummaryResponse = await triggerProcessing(document.id);
-      setProcessSuccessMsg(
-        `Processing completed: ${summary.total_chunks} chunks extracted (${summary.extracted_characters.toLocaleString()} characters).`
-      );
+      const summary = (await triggerProcessing(document.id)) as Partial<ProcessingSummaryResponse> & {
+        message?: string;
+      };
+      if (typeof summary.total_chunks === 'number' && typeof summary.extracted_characters === 'number') {
+        setProcessSuccessMsg(
+          `Processing completed: ${summary.total_chunks} chunks extracted (${summary.extracted_characters.toLocaleString()} characters).`
+        );
+      } else {
+        wasActiveRef.current = true;
+        setDetail((prev) => (prev ? { ...prev, status: 'queued' } : prev));
+        setProcessSuccessMsg(summary.message || 'Document reprocessing queued.');
+      }
       // Reload both details and chunks
-      await loadDocumentDetails(document.id);
-      await loadChunks(document.id, 1, chunkSourceType);
+      await loadDocumentDetails(document.id, true);
+      await loadChunks(document.id, 1, chunkSourceType, true);
       if (onProcessingComplete) {
         onProcessingComplete();
       }
@@ -473,7 +527,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                         {/* Chunk Content Preview */}
                         <div className="p-4">
                           <pre
-                            className={`font-mono text-xs text-slate-800 bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap leading-relaxed ${
+                            className={`font-mono text-xs bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap leading-relaxed ${
                               isExpanded ? 'max-h-96' : 'max-h-32'
                             }`}
                           >

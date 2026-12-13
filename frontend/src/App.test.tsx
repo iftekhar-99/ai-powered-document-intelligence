@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import App from './App';
 
@@ -344,5 +344,66 @@ describe('App Component', () => {
       expect(screen.getByText('PDF Digital Parser (PyMuPDF)')).toBeInTheDocument();
       expect(screen.getByText('Tesseract OCR Engine')).toBeInTheDocument();
     });
+  });
+
+  it('automatically polls in-progress documents until completion without page refresh', async () => {
+    const api = await import('./services/api');
+    const fetchDocumentsMock = vi.mocked(api.fetchDocuments);
+    const processingDoc = {
+      id: 'doc-polling-1',
+      original_filename: 'Polling_Invoice.pdf',
+      stored_filename: 'stored-poll.pdf',
+      file_type: 'pdf',
+      mime_type: 'application/pdf',
+      file_size: 1234,
+      sha256_hash: 'pollhash',
+      status: 'processing',
+      page_count: null,
+      total_chunks: 0,
+      extracted_characters: 0,
+      extraction_method_summary: null,
+      uploaded_at: new Date().toISOString(),
+    };
+    const completedDoc = {
+      ...processingDoc,
+      status: 'completed',
+      page_count: 1,
+      total_chunks: 1,
+      extracted_characters: 500,
+      extraction_method_summary: 'DIGITAL_TEXT',
+    };
+
+    fetchDocumentsMock
+      .mockResolvedValueOnce({
+        items: [processingDoc],
+        total: 1,
+        page: 1,
+        page_size: 10,
+        total_pages: 1,
+      })
+      .mockResolvedValue({
+        items: [completedDoc],
+        total: 1,
+        page: 1,
+        page_size: 10,
+        total_pages: 1,
+      });
+
+    render(<App />);
+
+    await waitFor(() => {
+      const row = screen.getByText('Polling_Invoice.pdf').closest('tr');
+      expect(row).not.toBeNull();
+      expect(within(row!).getByText('Processing')).toBeInTheDocument();
+    });
+
+    await waitFor(
+      () => {
+        const row = screen.getByText('Polling_Invoice.pdf').closest('tr');
+        expect(row).not.toBeNull();
+        expect(within(row!).getByText('Completed')).toBeInTheDocument();
+      },
+      { timeout: 3000 }
+    );
   });
 });
