@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { InvoiceDetail, InvoiceListResponse } from '../types';
 import { fetchInvoices } from '../services/api';
 import { InvoiceDetailModal } from '../components/InvoiceDetailModal';
@@ -10,6 +10,8 @@ import {
   Edit3,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  FileText,
   RefreshCw,
 } from 'lucide-react';
 
@@ -38,6 +40,7 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({
 
   // Selected invoice for detail/correction modal
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceDetail | null>(null);
+  const [collapsedBundles, setCollapsedBundles] = useState<Record<string, boolean>>({});
 
   const loadInvoices = useCallback(async () => {
     setLoading(true);
@@ -87,6 +90,158 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({
     if (selectedInvoice && selectedInvoice.id === updated.id) {
       setSelectedInvoice(updated);
     }
+  };
+
+  const invoiceGroups = useMemo(() => {
+    const groups: Array<{
+      documentId: string;
+      filename: string;
+      items: InvoiceDetail[];
+    }> = [];
+    const byDocId = new Map<string, (typeof groups)[number]>();
+
+    for (const inv of invoices) {
+      let group = byDocId.get(inv.document_id);
+      if (!group) {
+        group = {
+          documentId: inv.document_id,
+          filename: inv.document_filename || `Document ${inv.document_id.slice(0, 8)}`,
+          items: [],
+        };
+        byDocId.set(inv.document_id, group);
+        groups.push(group);
+      }
+      group.items.push(inv);
+    }
+    return groups;
+  }, [invoices]);
+
+  const toggleBundle = (documentId: string) => {
+    setCollapsedBundles((prev) => ({
+      ...prev,
+      [documentId]: !prev[documentId],
+    }));
+  };
+
+  const renderInvoiceRow = (inv: InvoiceDetail, isBundledChild: boolean) => {
+    const pageLabel =
+      inv.document_page_start && inv.document_page_end && inv.document_page_start !== inv.document_page_end
+        ? `Pages ${inv.document_page_start}–${inv.document_page_end}`
+        : inv.document_page_start
+        ? `Page ${inv.document_page_start}`
+        : null;
+
+    return (
+      <tr
+        key={inv.id}
+        className={`hover:bg-slate-50/70 transition ${
+          isBundledChild ? 'bg-indigo-50/20 border-l-4 border-l-indigo-400' : ''
+        }`}
+      >
+        {/* Invoice # */}
+        <td className={`py-3.5 pr-4 font-semibold text-slate-900 whitespace-nowrap ${isBundledChild ? 'pl-8' : 'px-4'}`}>
+          <div>
+            {inv.invoice_number || (
+              <span className="italic text-slate-400">Unassigned</span>
+            )}
+          </div>
+          {(isBundledChild ? pageLabel : inv.document_filename) && (
+            <div className="text-[11px] font-normal text-slate-400 mt-0.5 truncate max-w-[180px]">
+              {isBundledChild
+                ? pageLabel
+                : `${inv.document_filename}${pageLabel ? ` • ${pageLabel}` : ''}`}
+            </div>
+          )}
+        </td>
+
+        {/* Date */}
+        <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">
+          {inv.invoice_date || '—'}
+        </td>
+
+        {/* Supplier */}
+        <td className="px-4 py-3.5 text-slate-900 max-w-xs truncate font-medium">
+          {inv.supplier_name || '—'}
+        </td>
+
+        {/* Customer */}
+        <td className="px-4 py-3.5 text-slate-600 max-w-xs truncate">
+          {inv.customer_name || '—'}
+        </td>
+
+        {/* Total Amount */}
+        <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+          {inv.total !== null && inv.total !== undefined
+            ? `${inv.currency || '$'} ${Number(inv.total).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+            : '—'}
+        </td>
+
+        {/* Estimated Confidence */}
+        <td className="px-4 py-3.5 text-center whitespace-nowrap">
+          {(() => {
+            const overallConf =
+              inv.extraction_metadata?.overall_confidence ??
+              inv.field_confidence?.overall_confidence;
+            if (typeof overallConf !== 'number') {
+              return <span className="text-slate-400 text-[11px]">N/A</span>;
+            }
+            return (
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                  overallConf >= 0.85
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : overallConf >= 0.7
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-rose-50 text-rose-800 border-rose-200'
+                }`}
+                title="Estimated extraction confidence, not measured accuracy"
+              >
+                {Math.round(overallConf * 100)}% (Est.)
+              </span>
+            );
+          })()}
+        </td>
+
+        {/* Status Badges */}
+        <td className="px-4 py-3.5 text-center whitespace-nowrap space-y-1">
+          <div>
+            {inv.needs_manual_review ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                <AlertTriangle className="w-3 h-3 mr-1" /> Needs Review
+              </span>
+            ) : (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <CheckCircle2 className="w-3 h-3 mr-1" /> Clean
+              </span>
+            )}
+          </div>
+          {inv.validation_issues && inv.validation_issues.filter((i) => !i.resolved).length > 0 && (
+            <div>
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                {inv.validation_issues.filter((i) => !i.resolved).length} active issue(s)
+              </span>
+            </div>
+          )}
+          {inv.is_manually_corrected && (
+            <div>
+              <span className="inline-flex items-center px-2 py-0.2 rounded-full text-[9px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                Corrected
+              </span>
+            </div>
+          )}
+        </td>
+
+        {/* Action */}
+        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+          <button
+            onClick={() => setSelectedInvoice(inv)}
+            className="inline-flex items-center px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md transition"
+          >
+            <Edit3 className="w-3.5 h-3.5 mr-1" /> Review & Edit
+          </button>
+        </td>
+      </tr>
+    );
   };
 
   const totalPages = Math.ceil(totalInvoices / limit) || 1;
@@ -214,97 +369,73 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({
                   </td>
                 </tr>
               ) : (
-                invoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-slate-50/70 transition">
-                    {/* Invoice # */}
-                    <td className="px-4 py-3.5 font-semibold text-slate-900 whitespace-nowrap">
-                      {inv.invoice_number || (
-                        <span className="italic text-slate-400">Unassigned</span>
-                      )}
-                    </td>
+                invoiceGroups.map((group) => {
+                  const isBundle = group.items.length > 1;
+                  if (!isBundle) {
+                    return renderInvoiceRow(group.items[0], false);
+                  }
 
-                    {/* Date */}
-                    <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">
-                      {inv.invoice_date || '—'}
-                    </td>
+                  const isCollapsed = Boolean(collapsedBundles[group.documentId]);
+                  const currencies = new Set(
+                    group.items.map((item) => item.currency || 'USD')
+                  );
+                  const singleCurrency =
+                    currencies.size === 1 ? Array.from(currencies)[0] : null;
+                  const bundleTotal = singleCurrency
+                    ? group.items.reduce(
+                        (sum, item) => sum + Number(item.total ?? 0),
+                        0
+                      )
+                    : null;
+                  const needsReviewCount = group.items.filter(
+                    (item) => item.needs_manual_review
+                  ).length;
 
-                    {/* Supplier */}
-                    <td className="px-4 py-3.5 text-slate-900 max-w-xs truncate font-medium">
-                      {inv.supplier_name || '—'}
-                    </td>
-
-                    {/* Customer */}
-                    <td className="px-4 py-3.5 text-slate-600 max-w-xs truncate">
-                      {inv.customer_name || '—'}
-                    </td>
-
-                    {/* Total Amount */}
-                    <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                      {inv.total !== null && inv.total !== undefined
-                        ? `${inv.currency || '$'} ${Number(inv.total).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-                        : '—'}
-                    </td>
-
-                    {/* Estimated Confidence */}
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                      {inv.field_confidence?.overall_confidence !== undefined ? (
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                            inv.field_confidence.overall_confidence >= 0.85
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : inv.field_confidence.overall_confidence >= 0.7
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-rose-50 text-rose-800 border-rose-200'
-                          }`}
-                          title="Estimated extraction confidence, not measured accuracy"
-                        >
-                          {Math.round(inv.field_confidence.overall_confidence * 100)}% (Est.)
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 text-[11px]">N/A</span>
-                      )}
-                    </td>
-
-                    {/* Status Badges */}
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap space-y-1">
-                      <div>
-                        {inv.needs_manual_review ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                            <AlertTriangle className="w-3 h-3 mr-1" /> Needs Review
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 mr-1" /> Clean
-                          </span>
-                        )}
-                      </div>
-                      {inv.validation_issues && inv.validation_issues.filter((i) => !i.resolved).length > 0 && (
-                        <div>
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                            {inv.validation_issues.filter((i) => !i.resolved).length} active issue(s)
-                          </span>
-                        </div>
-                      )}
-                      {inv.is_manually_corrected && (
-                        <div>
-                          <span className="inline-flex items-center px-2 py-0.2 rounded-full text-[9px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            Corrected
-                          </span>
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Action */}
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => setSelectedInvoice(inv)}
-                        className="inline-flex items-center px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md transition"
-                      >
-                        <Edit3 className="w-3.5 h-3.5 mr-1" /> Review & Edit
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                  return (
+                    <React.Fragment key={`group-${group.documentId}`}>
+                      <tr className="bg-slate-50/90 border-t border-slate-200 border-l-4 border-l-indigo-500">
+                        <td colSpan={8} className="px-4 py-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => toggleBundle(group.documentId)}
+                              className="inline-flex items-center gap-2 text-left text-xs font-semibold text-slate-800 hover:text-indigo-700 transition"
+                            >
+                              {isCollapsed ? (
+                                <ChevronRight className="w-4 h-4 text-slate-500" />
+                              ) : (
+                                <ChevronDown className="w-4 h-4 text-slate-500" />
+                              )}
+                              <FileText className="w-4 h-4 text-indigo-600" />
+                              <span>{group.filename}</span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                {group.items.length} invoices in PDF bundle
+                              </span>
+                              {needsReviewCount > 0 && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                                  {needsReviewCount} need review
+                                </span>
+                              )}
+                            </button>
+                            {bundleTotal !== null && singleCurrency && (
+                              <div className="text-xs font-mono font-semibold text-slate-600">
+                                Bundle Total:{' '}
+                                <span className="text-slate-900">
+                                  {singleCurrency}{' '}
+                                  {bundleTotal.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                  })}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {!isCollapsed &&
+                        group.items.map((inv) => renderInvoiceRow(inv, true))}
+                    </React.Fragment>
+                  );
+                })
               )}
             </tbody>
           </table>

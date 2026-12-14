@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -84,7 +84,7 @@ class InvoiceLineItemResponse(BaseModel):
 class InvoiceResponse(BaseModel):
     id: uuid.UUID
     invoice_number: Optional[str] = None
-    invoice_date: Optional[str] = None
+    invoice_date: Optional[date] = None
     supplier_name: Optional[str] = None
     customer_name: Optional[str] = None
     subtotal: Optional[float] = None

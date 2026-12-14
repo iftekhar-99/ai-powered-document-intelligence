@@ -8,9 +8,10 @@ from typing import Any, Dict, List, Optional
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, inspect, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.base import NO_VALUE
 
 from app.db.session import get_db
 from app.models.invoice import Invoice, InvoiceLineItem
@@ -42,6 +43,15 @@ def _serialize_val(val: Any) -> Any:
     if isinstance(val, uuid.UUID):
         return str(val)
     return val
+
+
+def _to_invoice_detail_response(invoice: Invoice) -> InvoiceDetailResponse:
+    """Serialize InvoiceDetailResponse with source document filename when loaded."""
+    resp = InvoiceDetailResponse.model_validate(invoice)
+    doc_state = inspect(invoice).attrs.document
+    if doc_state.loaded_value is not NO_VALUE and doc_state.loaded_value is not None:
+        resp.document_filename = doc_state.loaded_value.original_filename
+    return resp
 
 
 @router.get(
@@ -88,6 +98,7 @@ async def list_invoices(
     # Retrieve page
     stmt = (
         base_query.options(
+            selectinload(Invoice.document),
             selectinload(Invoice.line_items),
             selectinload(Invoice.validation_issues),
         )
@@ -101,7 +112,7 @@ async def list_invoices(
         total=total_count,
         skip=skip,
         limit=limit,
-        items=[InvoiceDetailResponse.model_validate(inv) for inv in invoices],
+        items=[_to_invoice_detail_response(inv) for inv in invoices],
     )
 
 
@@ -120,6 +131,7 @@ async def get_invoice(
         select(Invoice)
         .where(Invoice.id == invoice_id)
         .options(
+            selectinload(Invoice.document),
             selectinload(Invoice.line_items),
             selectinload(Invoice.validation_issues),
         )
@@ -131,7 +143,7 @@ async def get_invoice(
             detail=f"Invoice with ID '{invoice_id}' not found.",
         )
 
-    return InvoiceDetailResponse.model_validate(invoice)
+    return _to_invoice_detail_response(invoice)
 
 
 @router.patch(
@@ -150,6 +162,7 @@ async def update_invoice(
         select(Invoice)
         .where(Invoice.id == invoice_id)
         .options(
+            selectinload(Invoice.document),
             selectinload(Invoice.line_items),
             selectinload(Invoice.validation_issues),
         )
@@ -189,7 +202,7 @@ async def update_invoice(
 
     if not changed_fields:
         # No actual fields changed, return existing invoice
-        return InvoiceDetailResponse.model_validate(invoice)
+        return _to_invoice_detail_response(invoice)
 
     invoice.is_manually_corrected = True
 
@@ -215,7 +228,7 @@ async def update_invoice(
 
     # Re-fetch with relationships loaded
     refreshed_invoice = (await db.execute(query)).scalar_one()
-    return InvoiceDetailResponse.model_validate(refreshed_invoice)
+    return _to_invoice_detail_response(refreshed_invoice)
 
 
 @router.patch(

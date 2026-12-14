@@ -87,3 +87,55 @@ def test_document_deletion_and_file_cleanup(client: TestClient, pdf_bytes: bytes
     # Confirm it no longer exists in DB
     verify_get = client.get(f"/api/v1/documents/{doc_id}")
     assert verify_get.status_code == 404
+
+
+def test_document_detail_serializes_invoice_date() -> None:
+    """Ensure DocumentDetailResponse accepts datetime.date on linked invoices."""
+    from datetime import date, datetime, timezone
+    from types import SimpleNamespace
+    from app.schemas.document import DocumentDetailResponse
+
+    now = datetime.now(timezone.utc)
+    doc_id = uuid.uuid4()
+    inv = SimpleNamespace(
+        id=uuid.uuid4(),
+        invoice_number="INV-2026-100",
+        invoice_date=date(2026, 11, 15),
+        supplier_name="Acme Ltd",
+        customer_name="Beta Corp",
+        subtotal=100.0,
+        tax=10.0,
+        total=110.0,
+        currency="USD",
+        extraction_method="GEMINI_STRUCTURED",
+        created_at=now,
+        updated_at=now,
+        line_items=[],
+        validation_issues=[],
+    )
+    doc_obj = SimpleNamespace(
+        id=doc_id,
+        original_filename="bundle.pdf",
+        stored_filename="stored-bundle.pdf",
+        file_type="pdf",
+        mime_type="application/pdf",
+        file_size=1024,
+        sha256_hash="a" * 64,
+        status="completed",
+        page_count=2,
+        sheet_count=None,
+        total_chunks=2,
+        extracted_characters=500,
+        extraction_method_summary="DIGITAL_TEXT",
+        uploaded_at=now,
+        processed_at=now,
+        error_message=None,
+        processing_events=[],
+        invoices=[inv],
+        invoice=inv,
+    )
+
+    validated = DocumentDetailResponse.model_validate(doc_obj)
+    assert validated.invoices[0].invoice_date == date(2026, 11, 15)
+    assert validated.invoice is not None
+    assert validated.invoice.invoice_date == date(2026, 11, 15)

@@ -95,6 +95,7 @@ class InvoiceDetailResponse(BaseModel):
     """Detailed invoice model including header, financial totals, line items, evidence, and review flags."""
     id: UUID
     document_id: UUID
+    document_filename: Optional[str] = None
     extraction_run_id: Optional[UUID] = None
     source_context_id: Optional[UUID] = None
     invoice_number: Optional[str] = None

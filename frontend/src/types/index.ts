@@ -223,6 +223,7 @@ export interface IssueReopenPayload {
 export interface InvoiceDetail {
   id: string;
   document_id: string;
+  document_filename?: string | null;
   extraction_run_id?: string | null;
   source_context_id?: string | null;
   invoice_number?: string | null;

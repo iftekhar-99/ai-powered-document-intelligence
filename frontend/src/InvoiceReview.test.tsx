@@ -531,4 +531,78 @@ describe('Invoice Review and Manual Correction Workflow', () => {
       );
     });
   });
+
+  it('groups multiple invoices from the same PDF bundle under a collapsible header', async () => {
+    const fetchInvoicesMock = vi.mocked(api.fetchInvoices);
+    const now = new Date().toISOString();
+    fetchInvoicesMock.mockResolvedValueOnce({
+      total: 2,
+      skip: 0,
+      limit: 10,
+      items: [
+        {
+          id: 'inv-bundle-1',
+          document_id: 'bundle-doc-1',
+          document_filename: '06_two_invoice_bundle.pdf',
+          invoice_number: 'INV-2026-4010',
+          invoice_date: '2026-11-15',
+          supplier_name: 'Blue River Logistics',
+          customer_name: 'Cedar Foods Ltd.',
+          subtotal: 600.0,
+          tax: 30.0,
+          total: 630.0,
+          currency: 'USD',
+          needs_manual_review: false,
+          is_manually_corrected: false,
+          document_page_start: 1,
+          document_page_end: 1,
+          extraction_metadata: { overall_confidence: 0.98 },
+          line_items: [],
+          validation_issues: [],
+          created_at: now,
+          updated_at: now,
+        },
+        {
+          id: 'inv-bundle-2',
+          document_id: 'bundle-doc-1',
+          document_filename: '06_two_invoice_bundle.pdf',
+          invoice_number: 'INV-2026-4011',
+          invoice_date: '2026-11-16',
+          supplier_name: 'Blue River Logistics',
+          customer_name: 'Cedar Foods Ltd.',
+          subtotal: 250.0,
+          tax: 12.5,
+          total: 262.5,
+          currency: 'USD',
+          needs_manual_review: false,
+          is_manually_corrected: false,
+          document_page_start: 2,
+          document_page_end: 2,
+          extraction_metadata: { overall_confidence: 0.98 },
+          line_items: [],
+          validation_issues: [],
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Invoices/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('06_two_invoice_bundle.pdf')).toBeInTheDocument();
+      expect(screen.getByText('2 invoices in PDF bundle')).toBeInTheDocument();
+      expect(screen.getByText('INV-2026-4010')).toBeInTheDocument();
+      expect(screen.getByText('INV-2026-4011')).toBeInTheDocument();
+      expect(screen.getByText(/USD 892\.50/)).toBeInTheDocument();
+    });
+
+    // Collapse the bundle
+    fireEvent.click(screen.getByRole('button', { name: /06_two_invoice_bundle\.pdf/i }));
+    await waitFor(() => {
+      expect(screen.queryByText('INV-2026-4010')).not.toBeInTheDocument();
+      expect(screen.queryByText('INV-2026-4011')).not.toBeInTheDocument();
+    });
+  });
 });

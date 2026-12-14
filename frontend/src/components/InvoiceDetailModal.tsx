@@ -797,7 +797,11 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                       </div>
                       <div className="flex justify-between items-center">
                         <span>Confidence:</span>
-                        {renderConfidenceBadge(invoice.field_confidence?.overall_confidence || invoice.field_confidence?.total)}
+                        {renderConfidenceBadge(
+                          invoice.extraction_metadata?.overall_confidence ??
+                            invoice.field_confidence?.overall_confidence ??
+                            invoice.field_confidence?.total
+                        )}
                       </div>
                       <div className="flex justify-between">
                         <span>Extracted At:</span>
